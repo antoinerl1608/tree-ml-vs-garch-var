@@ -1,0 +1,22 @@
+14:47:07 INFO 03_ml: tuning on first window: rows 0..2499
+14:49:36 INFO 03_ml: tuning done in 149s: {'qrf': {'n_estimators': 500, 'min_samples_leaf': 20, 'max_features': 3}, 'lgbm': {'0.01': {'num_leaves': 4, 'min_child_samples': 50, 'learning_rate': 0.01, 'n_estimators': 600}, '0.05': {'num_leaves': 4, 'min_child_samples': 100, 'learning_rate': 0.05, 'n_estimators': 100}}}
+14:49:36 INFO 03_ml: 6768 origins, 6768 pending, 308 retrain groups
+14:50:34 INFO 03_ml: 20/308 groups done, 57s elapsed
+14:51:15 INFO 03_ml: 40/308 groups done, 98s elapsed
+14:52:06 INFO 03_ml: 60/308 groups done, 150s elapsed
+14:52:48 INFO 03_ml: 80/308 groups done, 192s elapsed
+14:53:39 INFO 03_ml: 100/308 groups done, 243s elapsed
+14:54:24 INFO 03_ml: 120/308 groups done, 288s elapsed
+14:55:15 INFO 03_ml: 140/308 groups done, 339s elapsed
+14:56:02 INFO 03_ml: 160/308 groups done, 386s elapsed
+14:56:52 INFO 03_ml: 180/308 groups done, 436s elapsed
+14:57:41 INFO 03_ml: 200/308 groups done, 484s elapsed
+14:58:33 INFO 03_ml: 220/308 groups done, 536s elapsed
+14:59:19 INFO 03_ml: 240/308 groups done, 582s elapsed
+15:00:12 INFO 03_ml: 260/308 groups done, 636s elapsed
+15:00:56 INFO 03_ml: 280/308 groups done, 680s elapsed
+15:01:51 INFO 03_ml: 300/308 groups done, 734s elapsed
+15:02:09 INFO 03_ml: 308/308 groups done, 753s elapsed
+15:02:09 INFO 03_ml: qrf: 0 quantile crossings out of 6768 dates
+15:02:09 INFO 03_ml: lgbm: 77 quantile crossings out of 6768 dates
+15:02:09 INFO 03_ml: runtime 12.5 min

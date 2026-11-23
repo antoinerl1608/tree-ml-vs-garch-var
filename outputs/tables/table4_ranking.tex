@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\small
+\caption{Model ranking by average tick loss (rank, loss in parentheses)}
+\label{tab:ranking}
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & tau=1\% full & tau=1\% calm & tau=1\% stressed & tau=5\% full & tau=5\% calm & tau=5\% stressed \\
+\midrule
+GARCH-t & 3 (0.0370) & 4 (0.0313) & 2 (0.0562) & 3 (0.1257) & 4 (0.1037) & 3 (0.2001) \\
+GJR-t & 1 (0.0363) & 2 (0.0305) & 1 (0.0559) & 2 (0.1228) & 2 (0.1016) & 1 (0.1945) \\
+GJR-FHS & 2 (0.0364) & 1 (0.0302) & 3 (0.0576) & 1 (0.1225) & 1 (0.1009) & 2 (0.1954) \\
+QRF & 4 (0.0416) & 5 (0.0315) & 4 (0.0756) & 4 (0.1300) & 5 (0.1039) & 4 (0.2182) \\
+LightGBM & 5 (0.0421) & 3 (0.0309) & 5 (0.0798) & 5 (0.1306) & 3 (0.1033) & 5 (0.2229) \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\footnotesize Rank 1 = lowest average tick loss in that sample.
+\end{table}

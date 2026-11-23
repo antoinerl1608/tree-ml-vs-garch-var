@@ -82,3 +82,31 @@ Choices not fixed by the project brief, in the order they were made.
 - **Smoke runs** reuse the full run's `hyperparameters.json` if present; otherwise they tune on
   the same first window and store the result in the smoke folder.
 - **Runtime** of the main ML step: 12.5 min on 8 cores (incl. tuning).
+
+## Evaluation
+- **Common sample.** Only (date, tau) pairs forecast by every model are evaluated (none were
+  dropped in the main run: 6,768 dates per tau).
+- **Kupiec / Christoffersen.** Likelihoods use 0*log(0)=0 so zero-violation samples are finite.
+  LR_cc = LR_uc + LR_ind (LR_uc on all T days, LR_ind on the T-1 transitions), chi2(2).
+- **Christoffersen and DQ on regime subsamples: N/A.** Calm and stressed days are not
+  contiguous, so "yesterday's hit" inside a subsample is often not the previous trading day and
+  the Markov / lagged-hit structure is undefined. They are reported for the full sample only.
+  Kupiec, tick loss, DM and MCS do not need contiguity and are reported per regime.
+- **DQ test.** Regressors: constant, Hit_{t-1..t-4} (Hit = 1{r<q} - tau) and q_t; the first 4
+  forecasts are lost to the lags. DQ = b'X'Xb / (tau(1-tau)), df = rank(X) (= 6 unless the
+  regressors are collinear, e.g. a sample with no violations).
+- **DM test.** d_t = loss(model) - loss(GARCH-t); Newey-West/Bartlett variance with lag
+  floor(4 (T/100)^(2/9)) (= 9 for T=6,768); two-sided normal p-value; negative = lower loss than
+  GARCH-t. On regime subsamples the same HAC estimator is applied to the subsample sequence.
+- **MCS.** `arch.bootstrap.MCS`, range statistic T_R (`method="R"`), stationary bootstrap with
+  average block length 22, 10,000 replications, seed 42, 10% level, computed separately for the
+  full sample and within each regime. The block length is capped at the sample size (only binds
+  in smoke runs with very few stressed days). Note: the MCS eliminates on *standardized* loss
+  differences, so a model whose loss is very close to, and highly correlated with, a better
+  model (e.g. GJR-FHS vs GJR-t at tau=1% in stressed periods) can be excluded while models with
+  higher but noisier losses (QRF, LightGBM) remain in the set. This is a property of the MCS,
+  not an error; the table reports what the procedure returns.
+- **Table 4** ranks by average tick loss (1 = lowest, ties share the lower rank).
+- **Figure 2** shows the 1% forecasts with daily returns as grey bars; Figure 4 uses a 250-day
+  trailing mean of the loss difference (first value after 250 days).
+- **Runtime** of the evaluation step: under 1 min.

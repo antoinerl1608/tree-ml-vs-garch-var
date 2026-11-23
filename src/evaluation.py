@@ -122,6 +122,7 @@ def mcs(losses: pd.DataFrame, alpha: float, reps: int, block: int, seed: int) ->
     """
     from arch.bootstrap import MCS
 
+    block = min(block, len(losses))  # only binds for tiny (smoke) subsamples
     m = MCS(losses, size=alpha, reps=reps, block_size=block, method="R",
             bootstrap="stationary", seed=np.random.default_rng(seed))
     m.compute()

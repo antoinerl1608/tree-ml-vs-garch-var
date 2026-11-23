@@ -7,6 +7,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -68,3 +69,96 @@ def figure1_regimes(returns: pd.Series, regimes: pd.DataFrame, oos_start: pd.Tim
     ax.text(0.99, 0.03, f"shaded: stressed (rv22 > {percentile:.0f}th pct. of past W days)",
             transform=ax.transAxes, ha="right", fontsize=7, color="0.3")
     save(fig, outdir, "figure1_regimes")
+
+
+def _dates(ax: plt.Axes) -> None:
+    """Concise date tick labels (avoids overlapping labels on short spans)."""
+    loc = mdates.AutoDateLocator(minticks=4, maxticks=8)
+    ax.xaxis.set_major_locator(loc)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc, show_offset=False))
+
+
+def _legend(ax: plt.Axes, models: list[str], extra: dict[str, dict] | None = None,
+            **kw) -> None:
+    handles = [plt.Line2D([], [], color=MODEL_STYLE[m]["color"], ls=MODEL_STYLE[m]["ls"],
+                          lw=MODEL_STYLE[m]["lw"] + 0.3) for m in models]
+    labels = [MODEL_STYLE[m]["label"] for m in models]
+    for lab, style in (extra or {}).items():
+        handles.append(plt.Line2D([], [], **style))
+        labels.append(lab)
+    ax.legend(handles, labels, **kw)
+
+
+def _line(ax: plt.Axes, x, y, m: str, **kw) -> None:
+    s = MODEL_STYLE[m]
+    ax.plot(x, y, color=s["color"], ls=s["ls"], lw=s["lw"], **kw)
+
+
+def figure2_zoom(fc: pd.DataFrame, models: list[str], periods: list[list[str]], tau: float,
+                 outdir: str | Path) -> None:
+    """Figure 2: realized returns and tau-quantile forecasts of all models, zoomed periods."""
+    set_style()
+    fig, axes = plt.subplots(len(periods), 1, figsize=(6.5, 2.6 * len(periods)))
+    axes = np.atleast_1d(axes)
+    d = fc.loc[fc["tau"] == tau]
+    for ax, (a, b) in zip(axes, periods, strict=True):
+        w = d.loc[(d["date"] >= a) & (d["date"] <= b)]
+        if w.empty:
+            ax.set_visible(False)
+            continue
+        r = w.drop_duplicates("date").set_index("date")["r"]
+        ax.vlines(r.index, 0, r.to_numpy(), color="0.75", lw=0.6, zorder=1)
+        for m in models:
+            s = w.loc[w["model"] == m].set_index("date")["q"]
+            _line(ax, s.index, s.to_numpy(), m)
+        ax.axhline(0, color="0.0", lw=0.4)
+        ax.set_ylabel("Return / quantile (%)")
+        ax.set_title(f"{pd.Timestamp(a):%b %Y} - {pd.Timestamp(b):%b %Y}", loc="left")
+        ax.set_xlim(r.index[0], r.index[-1])
+        _dates(ax)
+    _legend(axes[0], models, ncol=len(models), loc="lower left", bbox_to_anchor=(0, 1.08))
+    fig.tight_layout()
+    save(fig, outdir, "figure2_zoom_q1")
+
+
+def figure3_cumviol(fc: pd.DataFrame, models: list[str], tau: float, outdir: str | Path) -> None:
+    """Figure 3: cumulative violations per model vs the expected tau * t line."""
+    set_style()
+    fig, ax = plt.subplots(figsize=(6.5, 3.2))
+    d = fc.loc[fc["tau"] == tau]
+    dates = None
+    for m in models:
+        s = d.loc[d["model"] == m].sort_values("date")
+        _line(ax, s["date"], np.cumsum(s["r"].to_numpy() < s["q"].to_numpy()), m,
+              drawstyle="steps-post")
+        dates = s["date"]
+    expected = {"color": "0.0", "lw": 2.0, "alpha": 0.25}
+    ax.plot(dates, tau * np.arange(1, len(dates) + 1), **expected)
+    ax.set_ylabel(rf"Cumulative violations ($\tau$ = {tau:.0%})")
+    ax.set_xlim(dates.iloc[0], dates.iloc[-1])
+    ax.set_ylim(bottom=0)
+    _legend(ax, models, {r"Expected ($\tau \cdot t$)": expected}, loc="upper left")
+    save(fig, outdir, "figure3_cumulative_violations")
+
+
+def figure4_rolling_loss(loss: dict[float, pd.DataFrame], models: list[str], bench: str,
+                         window: int, outdir: str | Path) -> None:
+    """Figure 4: rolling ``window``-day mean tick-loss difference (model - benchmark)."""
+    set_style()
+    taus = sorted(loss)
+    fig, axes = plt.subplots(len(taus), 1, figsize=(6.5, 2.5 * len(taus)), sharex=True)
+    axes = np.atleast_1d(axes)
+    others = [m for m in models if m != bench]
+    for ax, tau in zip(axes, taus, strict=True):
+        L = loss[tau]
+        for m in others:
+            diff = (L[m] - L[bench]).rolling(window, min_periods=window).mean()
+            _line(ax, diff.index, diff.to_numpy(), m)
+        ax.axhline(0, color="0.0", lw=0.6)
+        ax.set_xlim(L.index[0], L.index[-1])
+        ax.set_ylabel("Loss diff. vs " + MODEL_STYLE[bench]["label"])
+        ax.set_title(rf"$\tau$ = {tau:.0%} (below 0: model beats {MODEL_STYLE[bench]['label']})",
+                     loc="left")
+    _legend(axes[0], others, ncol=len(others), loc="lower left", bbox_to_anchor=(0, 1.12))
+    fig.tight_layout()
+    save(fig, outdir, "figure4_rolling_tick_loss_diff")
