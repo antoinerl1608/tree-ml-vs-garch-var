@@ -1,0 +1,60 @@
+# All parameters of the pipeline. Robustness runs override keys via configs/*.yaml.
+run_name: main
+
+data:
+  ticker: "^GSPC"
+  start: "1990-01-01"
+  end: null              # null = last available trading day
+  raw_dir: data/raw
+  processed_dir: data/processed
+  snapshot: null         # null = newest file in raw_dir; set a filename to pin a snapshot
+
+design:
+  window: 2500           # W, trading days
+  taus: [0.01, 0.05]
+  rv_short: 5
+  rv_long: 22
+  smoke_days: 300        # --smoke: last N out-of-sample days only
+
+regimes:
+  percentile: 80         # stressed if rv22_t > this percentile of rv22 over t-W..t-1
+
+garch:
+  n_chunks: 8            # parallel contiguous chunks (warm start within a chunk)
+  models: [garch_t, gjr_t, gjr_fhs]
+  benchmark: garch_t
+
+ml:
+  features: [r, rv1, rv5, rv22, park]
+  retrain_every: 22
+  models: [qrf, lgbm]
+  tuning:
+    n_splits: 5
+    qrf:
+      n_estimators: [500]
+      min_samples_leaf: [5, 10, 20, 50]
+      max_features: [1, 2, 3, "sqrt"]
+    lgbm:
+      num_leaves: [4, 8, 16, 31]
+      min_child_samples: [20, 50, 100]
+      learning_rate: [0.01, 0.05]
+      n_estimators: [100, 300, 600]
+
+evaluation:
+  dq_lags: 4
+  mcs_alpha: 0.10
+  mcs_reps: 10000
+  mcs_block: 22
+  rolling_window: 250
+  zoom_periods:
+    - ["2007-01-01", "2009-12-31"]
+    - ["2020-02-01", "2020-06-30"]
+
+seed: 42
+n_jobs: -1
+
+paths:
+  forecasts: outputs/forecasts
+  tables: outputs/tables
+  figures: outputs/figures
+  smoke_root: outputs/smoke
