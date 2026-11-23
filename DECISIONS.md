@@ -57,3 +57,28 @@ Choices not fixed by the project brief, in the order they were made.
 - **Parameter file** `outputs/forecasts/garch_params.parquet`: one row per forecast date and model
   with mu, omega, alpha, gamma (NaN for GARCH), beta, nu, sigma_{t+1}, fit status and log.
 - **Runtime** of the main GARCH step: 7.1 min on 8 cores.
+- **Smoke vs full.** Smoke GARCH forecasts can differ from the full run by optimizer tolerance
+  (max 0.0007 pp on the last 300 days) because block boundaries, and hence starting values,
+  differ. ML smoke forecasts are bit-identical to the full run.
+
+## Machine-learning models
+- **Retrain schedule** is global: retrain origins are W, W+22, W+44, ... (feature-frame
+  positions); a model trained at p uses rows p-W..p-1 and serves origins p..p+21 with each day's
+  own features. 308 retrains in the main run.
+- **Tuning** on the first estimation window only (rows 0..W-1, i.e. the training set of the first
+  origin), `TimeSeriesSplit(n_splits=5)` (expanding). QRF: one configuration for both tau,
+  selected on the pinball loss averaged over the two levels. LightGBM: one model per tau, so the
+  grid search is run separately per tau. Chosen (main run): QRF min_samples_leaf=20,
+  max_features=3, 500 trees; LightGBM tau=1%: 4 leaves, min_child_samples=50, lr=0.01, 600 trees;
+  tau=5%: 4 leaves, min_child_samples=100, lr=0.05, 100 trees. Full CV results in
+  `outputs/tables/tuning_cv_results.csv`. Tuning runtime 2.5 min.
+- **QRF** uses `quantile_forest` defaults for prediction (weighted quantiles, linear
+  interpolation) and `random_state=42`.
+- **LightGBM** uses `deterministic=True`, `force_row_wise=True`, `n_jobs=1` (parallelism comes
+  from joblib over retrain groups), `random_state=42`; no early stopping.
+- **Quantile crossings** are recorded in `outputs/tables/crossings_<model>.csv` and counted in
+  `quantile_crossings.csv`, never corrected. Main run: QRF 0, LightGBM 77 of 6,768 dates
+  (a single QRF predicts both quantiles from one weighted distribution, so it cannot cross).
+- **Smoke runs** reuse the full run's `hyperparameters.json` if present; otherwise they tune on
+  the same first window and store the result in the smoke folder.
+- **Runtime** of the main ML step: 12.5 min on 8 cores (incl. tuning).
