@@ -39,3 +39,21 @@ Choices not fixed by the project brief, in the order they were made.
   Figure 1 is drawn by `src/figures.py` (all plotting lives there).
 - **Figure style.** Greyscale only; models are distinguished by line style so figures are
   readable in black and white.
+
+## GARCH models
+- **Parallel blocks.** Origins are split into contiguous blocks of 250 days (`garch.block_size`)
+  run in parallel. Within a block each day warm-starts from the previous day's estimates; the
+  first day of a block uses arch's default starting values. Finished blocks are appended to the
+  forecast files at once, so the step is resumable at block granularity.
+- **Convergence.** A fit counts as failed if it raises or `convergence_flag != 0` or a parameter
+  is non-finite. Chain: warm start -> default start -> previous day's parameters held fixed
+  (`arch_model.fix`, which still updates sigma with the new data). On the first day of a block
+  (no previous parameters) the non-converged estimate would be kept and flagged
+  `nonconverged`. Main run: all 2 x 6,768 fits converged (28 cold, 6,740 warm), no fallbacks.
+- **Quantile of the standardized t** computed as `sqrt((nu-2)/nu) * t.ppf(tau, nu)`; a unit test
+  checks it equals `arch`'s `StudentsT.ppf(tau, nu)`.
+- **FHS.** z_s = resid_s / sigma_s from the GJR fit on the W-day window; Q_tau is the
+  ceil(tau*W)-th smallest z (the 25th for tau=1%, 125th for tau=5% with W=2500).
+- **Parameter file** `outputs/forecasts/garch_params.parquet`: one row per forecast date and model
+  with mu, omega, alpha, gamma (NaN for GARCH), beta, nu, sigma_{t+1}, fit status and log.
+- **Runtime** of the main GARCH step: 7.1 min on 8 cores.

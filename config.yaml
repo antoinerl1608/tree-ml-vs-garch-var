@@ -20,7 +20,7 @@ regimes:
   percentile: 80         # stressed if rv22_t > this percentile of rv22 over t-W..t-1
 
 garch:
-  n_chunks: 8            # parallel contiguous chunks (warm start within a chunk)
+  block_size: 250        # contiguous origins per parallel job (warm start within a block)
   models: [garch_t, gjr_t, gjr_fhs]
   benchmark: garch_t
 
@@ -58,3 +58,7 @@ paths:
   tables: outputs/tables
   figures: outputs/figures
   smoke_root: outputs/smoke
+
+robustness:
+  variants: [configs/w1000.yaml, configs/w1500.yaml, configs/no_park.yaml,
+             configs/reg75.yaml, configs/reg90.yaml]

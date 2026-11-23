@@ -145,3 +145,7 @@ def _tex(s: str) -> str:
                  ("#", r"\#"), ("$", r"\$")):
         s = s.replace(a, b)
     return s
+
+
+MODEL_LABELS: dict[str, str] = {"garch_t": "GARCH-t", "gjr_t": "GJR-t", "gjr_fhs": "GJR-FHS",
+                                "qrf": "QRF", "lgbm": "LightGBM"}

@@ -1,0 +1,6 @@
+run_name: w1500
+design:
+  window: 1500
+robustness:
+  steps: [data, garch, ml]
+  reuse: []
