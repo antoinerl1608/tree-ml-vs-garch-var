@@ -27,3 +27,15 @@ Choices not fixed by the project brief, in the order they were made.
   forecast date 2026-11-20, 6,768 forecasts. At origin position i the training pairs are
   rows i-W..i-1, and the GARCH estimation window is the returns r_{i-W+1}..r_i (identical to
   the ML training targets), so all models use exactly the same information.
+
+## Regimes
+- **Threshold.** 80th percentile of rv22 over t-W..t-1 (strictly excluding t), linear
+  interpolation (numpy/pandas default). Stressed if rv22_t is strictly greater.
+- **Undefined before W days of history.** The first W days of the feature frame (1990-2000)
+  have no regime; Figure 1 leaves them unshaded and marks the out-of-sample start. In the
+  out-of-sample period (6,768 forecasts) 22.9% of days are stressed.
+- **Where computed.** Regimes depend on W and the percentile, so `01_data.py` computes them per
+  run and stores `regimes.parquet` (indexed by forecast date) with that run's forecasts.
+  Figure 1 is drawn by `src/figures.py` (all plotting lives there).
+- **Figure style.** Greyscale only; models are distinguished by line style so figures are
+  readable in black and white.

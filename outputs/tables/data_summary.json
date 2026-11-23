@@ -10,5 +10,6 @@
   },
   "n_features": 9268,
   "oos_first_forecast_date": "1999-12-27",
-  "oos_n_forecasts": 6768
+  "oos_n_forecasts": 6768,
+  "stressed_share_oos": 0.2285756501182033
 }

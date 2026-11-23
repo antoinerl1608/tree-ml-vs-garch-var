@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.data import clean_prices, descriptive_stats, load_or_download, log_returns  # noqa: E402
 from src.features import build_features, origin_positions  # noqa: E402
+from src.figures import figure1_regimes  # noqa: E402
+from src.regimes import classify_regimes, regime_for_forecasts  # noqa: E402
 from src.utils import ROOT, base_parser, load_config, setup_logging, to_latex  # noqa: E402
 
 
@@ -39,7 +41,19 @@ def main() -> None:
              "%d forecasts", d["window"], feat.index[pos[0]].date(),
              first["target_date"].date(), feat["target_date"].iloc[-1].date(), len(pos))
 
-    table1 = descriptive_stats(log_returns(prices["Close"]))
+    # Regimes (depend on W and the percentile -> stored with this run's forecasts)
+    pct = cfg["regimes"]["percentile"]
+    regimes = classify_regimes(feat, d["window"], pct)
+    regimes.to_parquet(cfg["paths"]["forecasts"] / "regimes_origin.parquet")
+    by_fc = regime_for_forecasts(regimes)
+    by_fc.to_parquet(cfg["paths"]["forecasts"] / "regimes.parquet", index=False)
+    share = (by_fc["regime"] == "stressed").mean()
+    log.info("regimes (pct=%s): %d OOS days, stressed share %.1f%%", pct, len(by_fc),
+             100 * share)
+    returns = log_returns(prices["Close"]).dropna()
+    figure1_regimes(returns, regimes, first["target_date"], cfg["paths"]["figures"], pct)
+
+    table1 = descriptive_stats(returns)
     tdir = cfg["paths"]["tables"]
     table1.to_csv(tdir / "table1_descriptives.csv")
     to_latex(table1, tdir / "table1_descriptives.tex",
@@ -47,7 +61,7 @@ def main() -> None:
              "%.4f")
     meta = {"snapshot": snap, "cleaning": report, "n_features": len(feat),
             "oos_first_forecast_date": str(first["target_date"].date()),
-            "oos_n_forecasts": int(len(pos))}
+            "oos_n_forecasts": int(len(pos)), "stressed_share_oos": float(share)}
     (tdir / "data_summary.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(table1.round(4).to_string())
 
