@@ -1,0 +1,14 @@
+{
+  "snapshot": "GSPC_2026-11-23.csv",
+  "cleaning": {
+    "raw_rows": 9291,
+    "duplicates": 0,
+    "missing_chl": 0,
+    "high_lt_low": 0,
+    "high_eq_low": 0,
+    "clean_rows": 9291
+  },
+  "n_features": 9268,
+  "oos_first_forecast_date": "1999-12-27",
+  "oos_n_forecasts": 6768
+}
