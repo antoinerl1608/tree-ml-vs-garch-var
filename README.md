@@ -6,6 +6,20 @@ Downside Tail Risk: Out-of-Sample Evidence across Market Regimes*.
 Rolling one-day-ahead 1% and 5% quantile (VaR) forecasts for the S&P 500 from GARCH-t, GJR-t,
 GJR-FHS, Quantile Regression Forest and LightGBM, evaluated in full sample and by volatility regime.
 
+> **Status: work in progress.** The main results (Tables 1-4, Figures 1-4) are produced by the
+> code below; the robustness checks (Table 5) and the written thesis are not finished yet.
+
+## Research proposal
+
+The motivation, research questions, data and methodology are described in the
+[research proposal (PDF)](docs/Research_Proposal.pdf). In short, the thesis asks whether
+tree-based machine learning (QRF, LightGBM) forecasts 1% and 5% Value-at-Risk better than
+GARCH-type models, and whether the ranking changes between calm and stressed market regimes
+defined in real time. The code follows the proposal's design: S&P 500 from 1990, a rolling
+window of 2,500 days, daily re-estimated GARCH models, ML models retrained every 22 days, and
+robustness checks with other windows, without the high-low range feature and with other regime
+thresholds.
+
 ## Install and run
 
 ```bash
