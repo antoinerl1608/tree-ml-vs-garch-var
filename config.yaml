@@ -1,34 +1,28 @@
-# All parameters of the pipeline. Robustness runs override keys via configs/*.yaml.
+# All parameters of the pipeline. Robustness variants (configs/*.yaml) override keys of this file.
 run_name: main
+seed: 42
+n_jobs: -1               # parallel jobs (-1 = all cores)
 
 data:
   ticker: "^GSPC"
   start: "1990-01-01"
-  end: null              # null = last available trading day
-  raw_dir: data/raw
-  processed_dir: data/processed
-  snapshot: null         # null = newest file in raw_dir; set a filename to pin a snapshot
+  end: null              # null = up to the last completed trading day (used only when downloading)
 
 design:
-  window: 2500           # W, trading days
-  taus: [0.01, 0.05]
-  rv_short: 5
-  rv_long: 22
-  smoke_days: 300        # --smoke: last N out-of-sample days only
+  window: 2500           # W, rolling estimation window in trading days
+  taus: [0.01, 0.05]     # quantile (VaR) levels
 
 regimes:
   percentile: 80         # stressed if rv22_t > this percentile of rv22 over t-W..t-1
 
 garch:
-  block_size: 250        # contiguous origins per parallel job (warm start within a block)
-  models: [garch_t, gjr_t, gjr_fhs]
-  benchmark: garch_t
+  block_size: 250        # origins per parallel job (warm start within a block)
+  benchmark: garch_t     # benchmark of the Diebold-Mariano tests and Figure 4
 
 ml:
   features: [r, rv1, rv5, rv22, park]
   retrain_every: 22
-  models: [qrf, lgbm]
-  tuning:
+  tuning:                # grid searched on the first estimation window
     n_splits: 5
     qrf:
       n_estimators: [500]
@@ -50,15 +44,6 @@ evaluation:
     - ["2007-01-01", "2009-12-31"]
     - ["2020-02-01", "2020-06-30"]
 
-seed: 42
-n_jobs: -1
-
-paths:
-  forecasts: outputs/forecasts
-  tables: outputs/tables
-  figures: outputs/figures
-  smoke_root: outputs/smoke
-
-robustness:
+robustness:              # each variant lists the steps it reruns; the rest is copied from main
   variants: [configs/w1000.yaml, configs/w1500.yaml, configs/no_park.yaml,
              configs/reg75.yaml, configs/reg90.yaml]

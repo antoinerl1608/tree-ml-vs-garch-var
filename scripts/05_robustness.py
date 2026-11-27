@@ -88,15 +88,23 @@ def main() -> None:
     wide.to_csv(tdir / "table5_robustness.csv")
 
     # compact LaTeX: tick loss (hit rate %) per tau x sample, main OOS dates
+    variants = list(dict.fromkeys(res["variant"]))
+    rows = pd.MultiIndex.from_product([variants, models], names=["variant", "model"])
+    main_oos = res.loc[res["period"] == "main OOS"].set_index(["variant", "model", "tau",
+                                                                "sample"])
     cells = {}
     for tau in sorted(res["tau"].unique()):
         for s in ("full", "calm", "stressed"):
-            sub = res.loc[(res["period"] == "main OOS") & (res["tau"] == tau)
-                          & (res["sample"] == s)].set_index(["variant", "model"])
-            cells[f"tau={tau:.0%} {s}"] = [f"{a:.4f} ({100 * b:.2f})"
-                                           for a, b in zip(sub["tick_loss"], sub["hit_rate"],
-                                                           strict=True)]
-            idx = [f"{v} / {MODEL_LABELS[m]}" for v, m in sub.index]
+            col = []
+            for v, m in rows:
+                key = (v, m, tau, s)
+                if key in main_oos.index:
+                    a, b = main_oos.loc[key, ["tick_loss", "hit_rate"]]
+                    col.append(f"{a:.4f} ({100 * b:.2f})")
+                else:
+                    col.append("N/A")
+            cells[f"tau={tau:.0%} {s}"] = col
+    idx = [f"{v} / {MODEL_LABELS[m]}" for v, m in rows]
     frame_to_latex(pd.DataFrame(cells, index=idx), tdir / "table5_robustness.tex",
                    "Robustness: tick loss (hit rate in \\%) on the main out-of-sample dates",
                    "tab:robustness")

@@ -5,7 +5,3 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM"]
 ignore = ["N803", "N806"]  # allow math-style names such as W, X
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]

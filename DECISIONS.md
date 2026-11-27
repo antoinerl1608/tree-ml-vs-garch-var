@@ -4,16 +4,23 @@ Choices not fixed by the project brief, in the order they were made.
 
 ## Setup
 - **Python 3.11.9**, versions pinned in `requirements.txt` as installed on 2026-11-23.
-- **Output redirection.** `--smoke` writes to `outputs/smoke/<run_name>/`; robustness runs
-  (`run_name != main`) write to `outputs/robustness/<run_name>/`. Data inputs are shared.
+- **Single entry point.** `python run.py [data garch ml evaluate robustness]`; each step is a
+  `run(cfg)` function in `src/`. Steps always recompute everything (no partial/resumed runs).
+- **Output redirection.** Robustness runs (`run_name != main`) write to
+  `outputs/robustness/<run_name>/`. Data inputs are shared.
 - **Config overrides.** Robustness variants are small YAML files in `configs/` that are merged
   recursively over `config.yaml` (`--override configs/w1000.yaml`).
 - **LaTeX tables** are written by a small helper (booktabs) to avoid the jinja2 dependency of
   `DataFrame.to_latex`.
+- **Simplification (2026-11-24).** Smoke mode, resumable appending of forecast files, log files,
+  global seeding (no code used the global RNGs) and files not used by any result
+  (`garch_params.parquet`, `regimes_origin.parquet`, `prices.parquet`, per-date crossing lists)
+  were removed. Forecasts are stored as `garch.parquet` and `ml.parquet` (long format: model,
+  date, tau, q, r). Tables 1-4, Figures 1-4 and the forecasts were reproduced after the change.
 
 ## Data
 - **Snapshot.** Raw data is saved as `data/raw/GSPC_<download date>.csv`; later runs load the
-  newest snapshot (or `data.snapshot` if pinned) and only re-download with `--refresh`.
+  newest snapshot and only download when no snapshot exists.
   Main snapshot: `GSPC_2026-11-23.csv` (1990-01-02 to 2026-11-20, 9,291 rows).
 - **Incomplete bar.** A row dated on the download day is dropped (could be an intraday bar).
 - **Cleaning before returns.** Rows are cleaned first and returns computed on the cleaned
@@ -34,17 +41,17 @@ Choices not fixed by the project brief, in the order they were made.
 - **Undefined before W days of history.** The first W days of the feature frame (1990-2000)
   have no regime; Figure 1 leaves them unshaded and marks the out-of-sample start. In the
   out-of-sample period (6,768 forecasts) 22.9% of days are stressed.
-- **Where computed.** Regimes depend on W and the percentile, so `01_data.py` computes them per
-  run and stores `regimes.parquet` (indexed by forecast date) with that run's forecasts.
-  Figure 1 is drawn by `src/figures.py` (all plotting lives there).
+- **Where computed.** Regimes depend on W and the percentile, so the data step computes them per
+  run and stores `regimes.parquet` (date = forecast date, regime) with that run's forecasts.
+  Figure 1 is drawn by `src/report.py` (all plotting lives there).
 - **Figure style.** Greyscale only; models are distinguished by line style so figures are
   readable in black and white.
 
 ## GARCH models
 - **Parallel blocks.** Origins are split into contiguous blocks of 250 days (`garch.block_size`)
   run in parallel. Within a block each day warm-starts from the previous day's estimates; the
-  first day of a block uses arch's default starting values. Finished blocks are appended to the
-  forecast files at once, so the step is resumable at block granularity.
+  first day of a block uses arch's default starting values. With W=2500 the 6,768 origins form
+  28 blocks of 241-242 days (`numpy.array_split`).
 - **Convergence.** A fit counts as failed if it raises or `convergence_flag != 0` or a parameter
   is non-finite. Chain: warm start -> default start -> previous day's parameters held fixed
   (`arch_model.fix`, which still updates sigma with the new data). On the first day of a block
@@ -54,12 +61,9 @@ Choices not fixed by the project brief, in the order they were made.
   checks it equals `arch`'s `StudentsT.ppf(tau, nu)`.
 - **FHS.** z_s = resid_s / sigma_s from the GJR fit on the W-day window; Q_tau is the
   ceil(tau*W)-th smallest z (the 25th for tau=1%, 125th for tau=5% with W=2500).
-- **Parameter file** `outputs/forecasts/garch_params.parquet`: one row per forecast date and model
-  with mu, omega, alpha, gamma (NaN for GARCH), beta, nu, sigma_{t+1}, fit status and log.
+- **Fit status** (cold / warm / default / fallback_prev / nonconverged) is counted and printed
+  at the end of the step.
 - **Runtime** of the main GARCH step: 7.1 min on 8 cores.
-- **Smoke vs full.** Smoke GARCH forecasts can differ from the full run by optimizer tolerance
-  (max 0.0007 pp on the last 300 days) because block boundaries, and hence starting values,
-  differ. ML smoke forecasts are bit-identical to the full run.
 
 ## Machine-learning models
 - **Retrain schedule** is global: retrain origins are W, W+22, W+44, ... (feature-frame
@@ -70,22 +74,20 @@ Choices not fixed by the project brief, in the order they were made.
   selected on the pinball loss averaged over the two levels. LightGBM: one model per tau, so the
   grid search is run separately per tau. Chosen (main run): QRF min_samples_leaf=20,
   max_features=3, 500 trees; LightGBM tau=1%: 4 leaves, min_child_samples=50, lr=0.01, 600 trees;
-  tau=5%: 4 leaves, min_child_samples=100, lr=0.05, 100 trees. Full CV results in
-  `outputs/tables/tuning_cv_results.csv`. Tuning runtime 2.5 min.
+  tau=5%: 4 leaves, min_child_samples=100, lr=0.05, 100 trees (`hyperparameters.json`). Full CV
+  results in `outputs/tables/tuning_cv_results.csv`. Ties go to the first configuration in grid
+  order. Tuning runtime 2.5 min.
 - **QRF** uses `quantile_forest` defaults for prediction (weighted quantiles, linear
   interpolation) and `random_state=42`.
 - **LightGBM** uses `deterministic=True`, `force_row_wise=True`, `n_jobs=1` (parallelism comes
   from joblib over retrain groups), `random_state=42`; no early stopping.
-- **Quantile crossings** are recorded in `outputs/tables/crossings_<model>.csv` and counted in
-  `quantile_crossings.csv`, never corrected. Main run: QRF 0, LightGBM 77 of 6,768 dates
+- **Quantile crossings** are counted in `outputs/tables/quantile_crossings.csv`, never corrected. Main run: QRF 0, LightGBM 77 of 6,768 dates
   (a single QRF predicts both quantiles from one weighted distribution, so it cannot cross).
-- **Smoke runs** reuse the full run's `hyperparameters.json` if present; otherwise they tune on
-  the same first window and store the result in the smoke folder.
 - **Runtime** of the main ML step: 12.5 min on 8 cores (incl. tuning).
 
 ## Evaluation
-- **Common sample.** Only (date, tau) pairs forecast by every model are evaluated (none were
-  dropped in the main run: 6,768 dates per tau).
+- **Common sample.** Every model forecasts every origin of the run, so all models are evaluated
+  on the same 6,768 dates per tau.
 - **Kupiec / Christoffersen.** Likelihoods use 0*log(0)=0 so zero-violation samples are finite.
   LR_cc = LR_uc + LR_ind (LR_uc on all T days, LR_ind on the T-1 transitions), chi2(2).
 - **Christoffersen and DQ on regime subsamples: N/A.** Calm and stressed days are not
@@ -100,8 +102,7 @@ Choices not fixed by the project brief, in the order they were made.
   GARCH-t. On regime subsamples the same HAC estimator is applied to the subsample sequence.
 - **MCS.** `arch.bootstrap.MCS`, range statistic T_R (`method="R"`), stationary bootstrap with
   average block length 22, 10,000 replications, seed 42, 10% level, computed separately for the
-  full sample and within each regime. The block length is capped at the sample size (only binds
-  in smoke runs with very few stressed days). Note: the MCS eliminates on *standardized* loss
+  full sample and within each regime. Note: the MCS eliminates on *standardized* loss
   differences, so a model whose loss is very close to, and highly correlated with, a better
   model (e.g. GJR-FHS vs GJR-t at tau=1% in stressed periods) can be excluded while models with
   higher but noisier losses (QRF, LightGBM) remain in the set. This is a property of the MCS,
@@ -110,3 +111,12 @@ Choices not fixed by the project brief, in the order they were made.
 - **Figure 2** shows the 1% forecasts with daily returns as grey bars; Figure 4 uses a 250-day
   trailing mean of the loss difference (first value after 250 days).
 - **Runtime** of the evaluation step: under 1 min.
+
+## Robustness
+- **Variants** (`configs/*.yaml`): W=1000 and W=1500 (rerun data, GARCH, ML), no Parkinson
+  feature (rerun ML, incl. re-tuning), regime percentile 75 and 90 (rerun data step only). Forecast
+  files a variant does not recompute are copied from the main run.
+- **Comparison sample.** Every variant is evaluated on the main run's out-of-sample dates
+  (`evaluation_long_main_dates.csv`); the window variants are also evaluated on their own,
+  longer out-of-sample period (`evaluation_long.csv`). Table 5 reports tick loss (hit rate) on
+  the main dates; `table5_robustness_long.csv` holds both periods.

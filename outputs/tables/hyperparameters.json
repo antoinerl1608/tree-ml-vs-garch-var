@@ -1,35 +1,21 @@
 {
-  "chosen": {
-    "qrf": {
-      "n_estimators": 500,
-      "min_samples_leaf": 20,
-      "max_features": 3
-    },
-    "lgbm": {
-      "0.01": {
-        "num_leaves": 4,
-        "min_child_samples": 50,
-        "learning_rate": 0.01,
-        "n_estimators": 600
-      },
-      "0.05": {
-        "num_leaves": 4,
-        "min_child_samples": 100,
-        "learning_rate": 0.05,
-        "n_estimators": 100
-      }
-    }
+  "qrf": {
+    "n_estimators": 500,
+    "min_samples_leaf": 20,
+    "max_features": 3
   },
-  "window_rows": [
-    0,
-    2499
-  ],
-  "features": [
-    "r",
-    "rv1",
-    "rv5",
-    "rv22",
-    "park"
-  ],
-  "runtime_s": 148.9
+  "lgbm": {
+    "0.01": {
+      "num_leaves": 4,
+      "min_child_samples": 50,
+      "learning_rate": 0.01,
+      "n_estimators": 600
+    },
+    "0.05": {
+      "num_leaves": 4,
+      "min_child_samples": 100,
+      "learning_rate": 0.05,
+      "n_estimators": 100
+    }
+  }
 }
